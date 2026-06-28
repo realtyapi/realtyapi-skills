@@ -1,0 +1,19 @@
+{
+  "name": "realtyapi-skills",
+  "owner": {
+    "name": "RealtyAPI",
+    "url": "https://www.realtyapi.io"
+  },
+  "metadata": {
+    "description": "Real estate research skills for AI agents — property briefs, listing search, rentals, CMAs, investment deal screening, and agent finders, powered by RealtyAPI",
+    "version": "1.0.0",
+    "repository": "https://github.com/realtyapi/realtyapi-skills"
+  },
+  "plugins": [
+    {
+      "name": "realtyapi-skills",
+      "description": "Practical real estate research workflows powered by RealtyAPI: property briefs, listing search, rental research, CMAs, investment deal screening, and agent finders across 30+ portals worldwide.",
+      "source": "./"
+    }
+  ]
+}
