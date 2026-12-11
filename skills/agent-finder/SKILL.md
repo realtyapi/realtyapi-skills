@@ -1,16 +1,12 @@
 ---
 name: agent-finder
-description: >-
-  Use when the user wants to find or evaluate real estate agents in an area or for a
-  property — search agents, pull their profile, recent listings/sales, and reviews,
-  then return a vetted shortlist. Triggers on "find a realtor in …", "who are the top
-  agents for …", "who listed this house", "best selling agents near …", "agent
-  reviews for …".
+description: Use when the user wants to find, compare or vet real estate agents - the top-producing agents in an area, an agent's recent sales, price range, reviews and licence as the portals show them, who sells the most homes like theirs, or a recruiting or partnership list for a brokerage, lender or vendor. Works for the US (Zillow, Realtor.com, Homes.com), UK (Rightmove, Zoopla), UAE (Property Finder, Bayut, Dubizzle) and Australia (Domain). Produces a ranked agent table with links.
 allowed-tools: Bash, Read, Write, WebFetch
-version: 1.0.0
-homepage: https://www.realtyapi.io
-repository: https://github.com/realtyapi/realtyapi-skills
+version: 2.0.0
+author: RealtyAPI
 license: MIT
+homepage: https://www.realtyapi.io
+repository: https://github.com/realtyapi/real-estate-research-skills
 metadata:
   openclaw:
     requires:
@@ -21,63 +17,69 @@ metadata:
     tags:
       - real-estate
       - agents
+      - realtors
+      - recruiting
+      - zillow
       - realtor
-      - reviews
-      - realtyapi
+      - domain
+      - property-finder
 ---
 
 # Agent Finder
 
 ## Overview
 
-Find the right real estate agent for an area or property and back the recommendation
-with evidence — recent activity, specialization, and reviews — as a ranked shortlist.
+Rank agents by what they've actually done: homes sold in the last year, sales in the user's price range and neighbourhood, reviews, and active listings. Then vet a shortlist with recent sales and what clients say. Sellers use it to pick a listing agent; brokerages, lenders and vendors use it to build outreach lists.
 
-Use [`realtyapi-api`](../realtyapi-api/SKILL.md) for auth and endpoint discovery.
+Use `realtyapi-api` for calls: `python3 ../realtyapi-api/scripts/rapi.py <site> <path> name=value`. Parameters are in `../realtyapi-api/references/<site>.md`.
 
-## When to Use
+## When to use
 
-- "Find me a top buyer's agent in {area}."
-- "Who are the most active listing agents for {neighborhood}?"
-- "Who listed this property?"
-- "Pull reviews for this agent."
+- "Who are the best listing agents in Scottsdale for homes around $800k?"
+- "Vet this agent before I sign: Jane Smith, Keller Williams Austin."
+- "Build a list of 50 active agents in Tampa for outreach."
+- "Top agents in Dubai Marina" / "Best-reviewed agents in Bondi Beach."
+
+## Data sources
+
+| Region | Search | Vet | Notes |
+|---|---|---|---|
+| US | Realtor.com `/agent/search` (`location`, `agentName`, `limit` up to 100) | Realtor.com `/agent/details`, `/agent/sold`, `/agent/reviews`, `/agent/for_sale` | Free tier. Search rows have `listing_stats.{for_sale_count, sold_last_year}`, `ratings.{average_rating, reviews_count, recommendations_count}`, `license_number`, `served_areas`, `office.name`, `profile_url` |
+| US | Zillow `/agent/search` (`location`, `agentName`, `isTopAgent`, `priceRange`, `specialties`) | Zillow `/agent/details` (`username`), `/agent/sold_properties` (`encodedZuid`), `/agent/reviews` (`encodedZuid`) | Plan needed. Search rows have `name`, `username`, `encodedZuid`, `profileData[]` (price range, sales last 12 months, sales in the city), `reviewInformation`. Details add `salesLastTwelveMonths`, `totalSales`, `priceRange`, `averagePrice`, `agentLicenses[]` (number, state, status, expiration), `ratings.{average, count}`, phone, email, brokerage. Sold properties have `sold_date`, `price`, `represented` (Buyer or Seller), address |
+| US | Homes.com `/agent/search`, `/agent/details` | | 2 credits a call |
+| UK | Rightmove `/agent/details` (`branchId` from any listing) | | Branch `saleCount`, `rentCount`, phone. Zoopla `/agent/search` when Zoopla is answering |
+| UAE | Property Finder `/agent/search` (`location`, `sortOrder` = `Rating` or `Most_Properties`, `isSuperAgent`) | `/agent/details` (`id`) | `averageRating`, `reviewCount`, `transactionsCount`, `totalProperties`, `licenseNumber`, `experienceSince`, `languages`, `topLocations`; details add phone, WhatsApp and transaction totals. Bayut `/truBroker/agent` (plan) |
+| Australia | Domain `/agent/search` (`location`) | `/agent/details`, `/agent/listings`, `/agent/reviews` (`id`) | `stats.{forSale, sold, forRent, leased}`, `rating.{reviews, stars}`, reviews with `date`, `rating`, `title`, `description` |
 
 ## Workflow
 
-1. **Pick the portal** that has agent data for the market (US portals like `redfin`,
-   `realtor`, `zillow` have agent search/details/reviews; check `llms.txt` for
-   `agent*` endpoints on the relevant portal).
-2. **Search agents** for the area/criteria (`agent/search`, `agentsearch`), or get the
-   listing's agent (`owner-agent`, `agentInfo`) when starting from a property.
-3. **Enrich** each candidate: profile/details, recent listings & sales, and reviews
-   (`agentdetails`, `agentforsale`/`agentsold`, `agentreviews`).
-4. **Score for fit** — recent activity/volume in the user's area and price band,
-   buyer-vs-seller focus, property-type match, and review signal.
-5. **Shortlist** with reasoning and contact/profile links.
+1. **Know the goal.** Hiring for a sale needs sales near the user's price and area, plus reviews. Outreach needs volume and contact details. Vetting one agent needs their recent sales and reviews.
+2. **Search the area.** One call per site. For outreach, page until you have the count the user asked for (one call per page; tell them the count first if it's over 20).
+3. **Rank by production:** sales in the last 12 months first, then reviews (average and count together: 4.9 from 8 reviews is weaker than 4.8 from 300), then active listings.
+4. **Vet the top 3 to 5.** Pull recent sales (Zillow `/agent/sold_properties` in the US) and check: how many were near the user's price, in their area, on the seller side vs buyer side, and how recent. Pull 10 to 20 recent reviews and summarise what clients praise and complain about.
+5. **Check the licence where shown.** Zillow lists licence numbers with a status and expiry; Property Finder and Realtor.com show licence numbers. An expired or missing licence on the portal is a reason to check the state or national regulator, not proof of a problem.
+6. **Write it up** with a short reason for each pick.
 
-## Output Format
+Typical cost: 1 to 2 searches, plus 2 to 3 calls per agent vetted.
+
+## Output format
 
 ```markdown
-# Agent Shortlist: {area / property}
+# Top agents: {area}{, around ${price}}
 
-Portal: {} · {N} candidates
+| # | Agent | Brokerage | Sold (12 mo) | Price range | Rating (reviews) | Active listings | Why | Link |
+|---|---|---|---|---|---|---|---|---|
 
-| # | Agent | Brokerage | Recent sales (12mo) | Area/price focus | Rating | Profile |
-|--:|-------|-----------|--------------------:|------------------|-------:|---------|
-
-## Recommendations
-1. {agent} — fit because {recent activity in area + price band + reviews}
-2. …
-
-## Notes
-- Ranked by: {criterion}
-- Caveats: activity counts are from public portal data and may be partial.
+## Vetting: {agent}
+- Recent sales: {n} in the last 12 months, {k} within ±20% of ${price}, {s} as seller's agent
+- Clients praise: ... · Complaints: ...
+- Licence: {number}, {state}, {status as shown on the site}
 ```
 
-## Common Pitfalls
+## Common pitfalls
 
-- Match the agent to the user's **side** (buyer vs. seller) and price band — raw sale
-  counts alone don't equal fit.
-- Reviews can be sparse or skewed; treat them as one signal, not the verdict.
-- Don't expose private contact info beyond what the public profile provides.
-- Note that activity figures reflect public portal data and may undercount.
+- **Teams vs individuals.** Zillow often lists a team's combined sales. Say "team" when the name or label shows it.
+- **Paid placement.** Realtor.com marks paid profiles (`is_paid`); Zillow and Property Finder feature some agents. Rank by the numbers, not by position in the results.
+- **Buyer and seller sides.** An agent with 200 sales may have mostly represented buyers. For a listing agent, count seller-side sales.
+- **Contact details are for the user's own use.** Don't bulk-export phone numbers or emails for spam; respect do-not-call rules for outreach lists.
+- **Never rank agents by personal traits** (race, religion, national origin, age, gender). Use production, reviews, specialties and languages the agent lists.

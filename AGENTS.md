@@ -1,34 +1,21 @@
-# Agent Guide — RealtyAPI Skills
+# Agent guide: Real Estate Research Skills
 
-This repo contains agent skills for real estate research with [RealtyAPI](https://www.realtyapi.io).
-Read this before using or editing them.
+These skills run real estate research on live data from [RealtyAPI](https://www.realtyapi.io). Read this before using or editing them.
 
 ## Using the skills
 
-- **Start at the data layer.** `skills/realtyapi-api` is the foundation: it covers
-  authentication (`x-realtyapi-key` header), the per-provider base URL
-  (`https://<provider>.realtyapi.io`), endpoint discovery, credit costs, and
-  pagination. The workflow skills build on it.
-- **Discover, don't guess.** Find the right endpoint in
-  [`https://www.realtyapi.io/llms.txt`](https://www.realtyapi.io/llms.txt), then read
-  the provider's keyless OpenAPI spec at `https://<provider>.realtyapi.io/openapi.json`
-  for exact parameters before making a call. Never hardcode or invent endpoint paths.
-- **Requires `REALTYAPI_API_KEY`** in the environment for any data call. `llms.txt`
-  and `openapi.json` are free and keyless.
-- **Be credit-aware.** Most endpoints cost 1 request credit; a few cost more. Warn the
-  user before pricier endpoints and cap pagination loops; report how many calls you made.
-- **Match portal to market.** There is no global search — route each country/region to
-  the right portal (see the catalog in `realtyapi-api`).
-- **Cite sources** (listing URLs) and present valuations as ranges, not guarantees.
-  Public data only; this is research, not licensed advice.
+- **Pick the narrowest workflow skill** for the job (a CMA goes to `comparative-market-analysis`, a rent question to `rent-estimate`, and so on). Use `realtyapi-api` directly only for raw data requests.
+- **Call the API through `skills/realtyapi-api/scripts/rapi.py`.** It sends the key from `REALTYAPI_API_KEY`, caches answers for 24 hours, logs calls, and exits with code 3 when an error comes back inside a normal-looking answer.
+- **Check the site's reference file** in `skills/realtyapi-api/references/` before calling an endpoint you haven't used in this session. It lists parameters and the response fields we have actually seen.
+- **Every call costs credits, misses included.** Say how many calls a job needs before running more than about 20, and stop on HTTP 402 (no plan for that API, or out of credits).
+- **Report only what the site returned.** A missing field is reported as missing. Never estimate it silently, and never make extra calls to other sites just to fill it.
+- **Cite the listing URL** for every property, comp and agent.
 
 ## Editing the skills
 
-- Each skill is a directory under `skills/` with a single `SKILL.md`.
-- `SKILL.md` starts with YAML frontmatter — `name` (must match the directory) and a
-  specific, trigger-rich `description` are required; keep `allowed-tools` and the
-  `metadata.openclaw` block (env requirements, tags) intact.
-- Keep `SKILL.md` lean and outcome-focused: Overview → When to Use → Workflow →
-  Output Format → Common Pitfalls. Defer endpoint specifics to `llms.txt` /
-  `openapi.json` rather than duplicating ~400 endpoints here.
-- Validate after changes: `python3 scripts/validate-skills.py`.
+- One folder per skill under `skills/`, each with a `SKILL.md`. Scripts go in the skill's `scripts/`, long reference material in `references/`.
+- Frontmatter needs `name` (same as the folder) and a `description` that says when to use the skill. Keep `allowed-tools`, `homepage` and the `metadata.openclaw` block.
+- Body order: Overview, When to use, Data sources, Workflow, Output format, Common pitfalls.
+- Field names in a skill must exist in that site's reference file. If you add an endpoint, add what you saw in a live answer to the reference first.
+- Keep public prose plain and short. No user names, keys or customer data in examples.
+- Validate: `python3 scripts/validate-skills.py`

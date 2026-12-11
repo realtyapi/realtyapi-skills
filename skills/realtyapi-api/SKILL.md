@@ -1,21 +1,21 @@
 ---
 name: realtyapi-api
 description: >-
-  Fetch real estate data from 30+ property portals worldwide using the RealtyAPI
-  REST API. Covers Redfin, Realtor.com, Zillow, Trulia, Homes.com, Apartments.com,
-  HotPads, Auction.com, StreetEasy (US), Centris (Canada), Rightmove, Zoopla (UK),
-  Idealista, SeLoger, Immobiliare, Immowelt, ImmoScout24, Funda, Otodom, Cian
-  (Europe), Bayut, Dubizzle, Property Finder (Middle East), 99.co (Asia),
-  Domain, Flatmates (Australia), and Airbnb, Vrbo, Agoda, Trip.com, Tripadvisor
-  (short-term/vacation). Use when the user asks to look up, search, fetch, or
-  extract property listings, home/rental details, price or tax history,
-  valuations and estimates, comparables, market and rent trends, agents,
-  foreclosures/auctions, or any real estate data for an address, area, or portal.
-  Also use when the user mentions RealtyAPI, a real estate API, MLS data, or a
-  specific property portal.
+  Fetch live real estate data from 31 property sites through the RealtyAPI REST
+  API: Zillow, Redfin, Realtor.com, Trulia, Homes.com, Apartments.com, HotPads,
+  StreetEasy, Auction.com, LoopNet (US), Realtor.ca, Centris (Canada), Rightmove,
+  Zoopla (UK), Idealista, Immobiliare, SeLoger, Funda, ImmoScout24, Immowelt,
+  Otodom, Cian (Europe), Bayut, Dubizzle, Property Finder (UAE), Domain,
+  realestate.com.au, Flatmates (Australia), 99.co (Singapore), Airbnb and Vrbo.
+  Use when the user asks to look up, search or pull listings, property details,
+  price or tax history, Zestimates and other value estimates, rent estimates,
+  sold prices, comparables, market trends, mortgage rates, schools, climate risk,
+  agents, auctions or vacation rentals, or mentions RealtyAPI, a real estate API
+  or one of these sites. The other real estate skills use this one as their data
+  layer.
 allowed-tools: Bash, Read, Write, WebFetch
 homepage: https://www.realtyapi.io
-repository: https://github.com/realtyapi/realtyapi-skills
+repository: https://github.com/realtyapi/real-estate-research-skills
 license: MIT
 metadata:
   openclaw:
@@ -27,170 +27,139 @@ metadata:
     homepage: https://www.realtyapi.io
     tags:
       - real-estate
-      - property
-      - listings
-      - rentals
+      - property-data
+      - zillow
       - redfin
       - realtor
-      - zillow
       - rightmove
       - zoopla
+      - bayut
+      - domain
       - airbnb
-      - market-data
-      - valuations
-      - comps
-      - agents
+      - listings
       - realtyapi
 ---
 
 # RealtyAPI
 
-Fetch real estate data from **30+ property portals worldwide** through one REST API
-and one API key — listings, property and rental details, price/tax history,
-valuations, comparables, market trends, and agents, across the US, Canada, UK,
-Europe, the Middle East, Asia, and Australia (~400 endpoints).
+One key, 31 property sites, about 400 endpoints. Each site has its own host, `https://<site>.realtyapi.io`, and every endpoint is a `GET` with query parameters and the key in the `x-realtyapi-key` header.
 
-**Get an API key:** https://www.realtyapi.io — pass it in the `x-realtyapi-key` header.
+Get a key at https://www.realtyapi.io (250 free calls) and set `REALTYAPI_API_KEY`.
 
-## How to Call
+## How to call
 
-Every provider has its own subdomain. The base URL is `https://<provider>.realtyapi.io`
-and you append the endpoint path. All endpoints are JSON; most are `GET`.
+Use the bundled script. It reads the key, catches errors that come back inside a normal answer, and caches successful answers for 24 hours so a repeat call costs nothing:
 
 ```bash
-curl -s "https://redfin.realtyapi.io/detailsbyaddress" \
+python3 scripts/rapi.py redfin /detailsbyurl "property_url=https://www.redfin.com/TX/Austin/..."
+python3 scripts/rapi.py zillow /pro/byaddress "propertyaddress=1875 Avondale Cir, Jacksonville, FL 32205" --shape
+python3 scripts/rapi.py rightmove /search/bylocation location=Bristol searchType=BUY --out /tmp/bristol.json
+python3 scripts/rapi.py --spent
+```
+
+`scripts/` is inside this skill's folder. From another skill, use `../realtyapi-api/scripts/rapi.py`.
+
+- `--shape` prints the answer's structure (keys, types, list sizes) instead of the full JSON. Detail answers can run to 200 KB, so look at the shape first, then save with `--out` and read only the fields you need.
+- Exit code 3 means the site answered with an error or "not found". The call was still charged; don't retry it unchanged.
+- Exit code 4 with HTTP 402 means the key has no plan for that site or is out of credits. Stop and tell the user.
+
+Without the script, use curl:
+
+```bash
+curl -sG "https://redfin.realtyapi.io/detailsbyurl" \
   -H "x-realtyapi-key: $REALTYAPI_API_KEY" \
-  --data-urlencode "property_address=166 W 22nd St Unit 1D, New York, NY 10011" -G
+  --data-urlencode "property_url=https://www.redfin.com/..."
 ```
 
-Or with `fetch`:
+## Find the endpoint and its parameters
 
-```javascript
-const url = new URL("https://redfin.realtyapi.io/detailsbyaddress");
-url.searchParams.set("property_address", "166 W 22nd St Unit 1D, New York, NY 10011");
-const res = await fetch(url, {
-  headers: { "x-realtyapi-key": process.env.REALTYAPI_API_KEY },
-});
-const data = await res.json();
-```
+1. Pick the site and endpoint from the tables below.
+2. Read that endpoint's block in `references/<site>.md`. Each file lists every endpoint with its parameters, allowed values and a working example value. Read only the block you need: `grep -n -A30 '^### \`/search/bylocation\`' references/redfin.md`. Each block ends with the answer fields seen in live calls; when a field you need isn't there, check the full list in `references/fields/<site>.md`.
+3. Make the call. Start with `--shape` if you don't know the answer's layout yet.
 
-Without a valid key every data endpoint returns `401`.
+Parameter names differ between sites (`locationName` on Redfin, `location` on Realtor.com, `propertyaddress` on Zillow), so always check the reference instead of guessing.
 
-## Endpoint Discovery (do this first)
+## Sites
 
-**Do not guess endpoint paths or parameters.** There are ~400 endpoints, so route
-in two cheap, keyless steps before spending a request credit:
+| Site | Host slug | Region | Plan needed |
+|---|---|---|---|
+| Zillow | `zillow` | US | Yes |
+| Redfin | `redfin` | US | No |
+| Realtor.com | `realtor` | US | No |
+| Trulia | `trulia` | US | Yes |
+| Homes.com | `homes` | US | No (2 credits a call on most endpoints) |
+| Apartments.com | `apartments` | US rentals | No |
+| HotPads | `hotpads` | US rentals | Yes |
+| StreetEasy | `streeteasy` | New York City | Yes |
+| Auction.com | `auction` | US foreclosures and auctions | No |
+| LoopNet | `loopnet` | US commercial, businesses for sale | No |
+| Realtor.ca | `realtorca` | Canada | No (2 credits a call) |
+| Centris | `centris` | Quebec | No |
+| Rightmove | `rightmove` | UK | No |
+| Zoopla | `zoopla` | UK | No |
+| Idealista | `idealista` | Spain, Italy, Portugal | No |
+| Immobiliare.it | `immobiliare` | Italy | No |
+| SeLoger | `seloger` | France | No |
+| Funda | `funda` | Netherlands | No |
+| ImmoScout24 | `immoscout` | Germany | No |
+| Immowelt | `immowelt` | Germany | No |
+| Otodom | `otodom` | Poland | No |
+| Cian | `cian` | Russia | No |
+| Bayut | `bayut` | UAE | Yes |
+| Dubizzle | `dubizzle` | UAE | Yes |
+| Property Finder | `propertyfinder` | UAE | No |
+| Domain | `domain` | Australia | No |
+| realestate.com.au | `realestateau` | Australia | Yes |
+| Flatmates | `flatmates` | Australia share housing | No |
+| 99.co | `99co` | Singapore | No |
+| Airbnb | `airbnb` | Worldwide short stays | No |
+| Vrbo | `vrbo` | Worldwide vacation rentals | No |
 
-1. **Find the endpoint** — fetch the full machine-readable index and search it for
-   the provider + capability you need:
+"Plan needed" sites answer HTTP 402 to a key without a monthly plan. When that happens, switch to a free site for the same job (Redfin or Realtor.com for US homes, Property Finder for the UAE, Domain for Australia) and tell the user which site the data came from.
 
-   ```
-   https://www.realtyapi.io/llms.txt
-   ```
+## Intent routing
 
-   It lists every provider, its base URL, and every endpoint as
-   `- [Name](docpage): `METHOD /path``. Pick the provider and endpoint that match
-   the user's intent (use the **Provider Catalog** and **Intent Routing** below to
-   narrow down).
+| The user wants | First choice | Also |
+|---|---|---|
+| Details for one US home | Zillow `/pro/byaddress`, `/pro/byurl`, `/pro/byzpid` | Redfin `/detailsbyaddress`, `/detailsbyurl`; Realtor.com `/details/byaddress`; Homes.com `/details/byaddress` |
+| Value estimates | Zillow detail (`zestimate`, range percents); Zillow `/graph_charts` for history | Redfin `/avm`; Realtor.com detail `estimates` |
+| Rent estimate | Zillow detail `rentZestimate`; Zillow `/graph_charts` rent history | Rental searches below |
+| Price and tax history | Zillow `/pricehistory`, `/taxinfo` | Realtor.com detail `property_history`, `tax_history` |
+| Sold comps | Redfin `/search/bylocation` with `searchType=Sold` and `soldWithin` | Realtor.com `/search/bylocation` sold (not in non-disclosure states such as Texas); Zillow `/comparable_homes` (no sale dates); Redfin `/recentlySold` (last few days only) |
+| Homes for sale or rent in an area | Redfin `/search/bylocation`; Realtor.com `/search/bylocation`; Zillow `/search/byaddress` | Each site's `/search/byurl` takes a search page URL with its filters |
+| Apartments and rentals | Apartments.com `/search/bylocation` + `/details/*` | Zillow, Redfin and Realtor.com rental searches; HotPads; StreetEasy `/search/rent` in NYC |
+| Market trends | Redfin `/housingMarketTrends`, `/marketHotness`, `/usHousingMarketTrends`; Zillow `/housing_market`, `/rental_market` | Apartments.com `/rental/trends` |
+| Mortgage rates | Zillow `/current_mortgage_rates` | Realtor.com `/mortgage` |
+| Schools, walkability, climate | Redfin `/schools`, `/walkScore`, `/climateRisk`, `/floodInfo` | Zillow `/climate`, `/walk_transit_bike`; Zillow detail `schools` |
+| Off-market, price cuts, stale listings | Zillow `/search/offmarket`; Redfin search filters `priceReduced`, `timeOnRedfin` | Redfin `/priceDropInfo` |
+| Foreclosures and auctions | Auction.com `/search/bylocation`, `/calendar`, `/details/byid` | Zillow detail foreclosure fields |
+| Agents | Zillow `/agent/search`, `/agent/details`, `/agent/sold_properties`, `/agent/reviews` | Realtor.com and Homes.com `/agent/*`; Domain, Zoopla, Property Finder, Bayut agent endpoints |
+| Commercial property | LoopNet `/search/bylocation`, `/details/byid` | LoopNet `/biz/*` for businesses for sale; Rightmove `/commercial/*` in the UK |
+| UK homes | Rightmove `/search/bylocation`, `/details/byid`, `/sold-prices` | Zoopla `/estimates`, `/history`, `/sold-prices`, `/pricehistory` |
+| UAE homes | Property Finder `/search/bylocation`, `/search/newprojects` | Bayut `/search/property`; Dubizzle `/search/bylocation`, `/details/dld` |
+| Australian homes | Domain `/search/bylocation` (sale, rent, sold) | realestate.com.au `/search/bylocation`; Flatmates for rooms |
+| Europe | Idealista (ES, IT, PT), Immobiliare, SeLoger, Funda, ImmoScout24, Immowelt, Otodom | |
+| Short-term rentals | Airbnb `/search/homes/bydestination`, `/home/details`, `/home/availability`, `/home/reviews` | Vrbo `/search_bylocation`, `/details_byid`, `/availability_byid` |
 
-2. **Get the exact parameters** — fetch that provider's OpenAPI 3.1 spec (public,
-   **no key required**) for parameter names, types, requiredness, and an example
-   response:
+Many endpoints need a site's own id (a Zillow `zpid`, a Rightmove `propertyId`, an Airbnb listing id). Get it from a search result, from the listing URL, or from the site's `/autocomplete`.
 
-   ```
-   https://<provider>.realtyapi.io/openapi.json
-   ```
+## Answers and errors
 
-   e.g. `https://redfin.realtyapi.io/openapi.json`. Read the spec for the chosen
-   path, then make the real call. This avoids 400s from wrong/misspelled params.
+- Most answers are HTTP 200 JSON with a `message` such as `"200: Success"`. Failures usually come back as HTTP 200 too, with `message` starting `400:`, `404:` or `500:`, or with `status: "error"`. `rapi.py` checks for both.
+- Realtor.com answers a property it can't find with a `500:` message, not `404:`.
+- A wrong or missing key gets HTTP 401. Plan-only sites answer HTTP 402.
+- Listings go off the market. A "not found" for an old id or URL usually means the listing is gone, not that the call was wrong.
 
-Both `llms.txt` and `openapi.json` are free to fetch and do not consume credits.
+## Credits
 
-## Provider Catalog
+- Most calls cost 1 credit. Homes.com and Realtor.ca calls cost 2. The reference files mark every endpoint that costs more than 1.
+- Every call is charged, including empty results and "not found" answers.
+- Before a job that needs more than about 20 calls, tell the user the count and get a yes. Use `--spent` to report what a session used.
+- Paging costs one call per page. Ask for the largest page size the endpoint allows (`resultCount` and similar) instead of many small pages.
 
-Pick by **region** and **data type**. Sale + rental unless noted.
+## Rules for using the data
 
-| Region | Providers (subdomain) | Notes |
-|--------|----------------------|-------|
-| 🇺🇸 US | `redfin`, `realtor`, `zillow`, `trulia`, `homes` | Listings, full property details, price/tax history, valuations, market trends, agents |
-| 🇺🇸 US rentals | `apartments`, `hotpads` | Apartment & rental listings |
-| 🇺🇸 US niche | `streeteasy` (NYC), `auction` (foreclosures/auctions) | |
-| 🇨🇦 Canada | `centris` | Quebec/Canada listings |
-| 🇬🇧 UK | `rightmove`, `zoopla` | Listings, sold prices, estimates, market data |
-| 🇪🇺 Europe | `idealista` (ES/IT/PT), `seloger` (FR), `immobiliare` (IT), `immowelt` (DE), `immoscout` (DE), `funda` (NL), `otodom` (PL), `cian` (RU) | |
-| 🕌 Middle East | `bayut`, `dubizzle`, `propertyfinder` (UAE/GCC) | |
-| 🌏 Asia | `99co` (Singapore) | |
-| 🇦🇺 Australia | `domain`, `flatmates` (shared housing) | |
-| 🏖️ Short-term / vacation | `airbnb`, `vrbo`, `agoda`, `trip`, `tripadvisor` | Stays, hotels, travel |
-
-> The catalog changes as portals are added. `llms.txt` is the source of truth — if a
-> provider or endpoint isn't there, it isn't live.
-
-## Intent Routing
-
-Map the user's goal to the right kind of endpoint, then confirm the exact path/params
-via `llms.txt` + the provider `openapi.json`.
-
-| User wants… | Endpoint pattern (typical names) | Notes |
-|-------------|----------------------------------|-------|
-| Full details for one property | `…byaddress` / `…byurl` / `…detailsbyaddress` / `…by-zpid` | Pass the street address or the portal listing URL |
-| Search listings in an area | `search/byaddress`, `search/bycoordinates`, `search/bypolygon`, `search/bymapbounds` | Supports filters: price, beds, baths, home type, status (for-sale/sold/rent) |
-| Autocomplete / resolve a place or address | `autocomplete`, `locations` | Use first to get IDs/slugs other endpoints need |
-| Price / tax / sold history | `pricehistory`, `taxinfo*`, `sold-prices` | |
-| Valuation / estimate | `zestimate*`, `estimates`, graph/chart endpoints | "How much is it worth" |
-| Comparables (comps) | `comparable_homes`, `similar*`, `nearby*` | Pair with valuation for a CMA |
-| Market / rent trends | `housing_market`, `rental_market*`, `market*`, `housingMarketTrends` | Area-level analytics |
-| Schools / climate / walkability | `schools`, `climate`, `walk_transit_bike` | Context for a listing |
-| Find / evaluate an agent | `agent/search`, `agentInfo`, `agentdetails`, `agentreviews` | |
-| Rentals (long-term) | `apartments`, `hotpads`, `zillow` rentals, regional portals | |
-| Short-term / vacation stays | `airbnb`, `vrbo`, `agoda`, `trip` search + details | |
-| Foreclosures / auctions | `auction` search + details | Investment use cases |
-
-## Credit Costs
-
-- **Most endpoints cost 1 request credit** per successful call.
-- A small number of heavier endpoints cost more (e.g. 2× or 6×). The exact cost is
-  shown per endpoint in the dashboard playground and on each endpoint's doc page.
-  **Warn the user before calling an endpoint that costs more than 1 credit**, and
-  before running a loop that makes many calls.
-- See https://www.realtyapi.io/docs/api-credits for how credits work.
-
-## Pagination
-
-Search and list endpoints are paginated. The convention varies by endpoint —
-**check the `openapi.json` parameters**:
-
-| Param | Meaning |
-|-------|---------|
-| `page` | Most common — 1-based page number (often with `pageSize` / `resultCount` / `hitsPerPage`) |
-| `nextPageCursor` | Cursor returned in the response; pass it back for the next page |
-| `offset` / `limit` | Offset-based windows on some endpoints |
-
-To gather many results, increment `page` (or follow `nextPageCursor`) until the
-results run out — and respect credit cost, since each page is a separate request.
-
-## Conventions & Tips
-
-- **Two ways to identify a property:** a street address (e.g. `property_address`,
-  `address`, `propertyaddress`) or the portal's listing URL (`url`). Prefer the URL
-  when the user pastes one; otherwise use the address.
-- **Resolve first when needed:** some endpoints need an internal id (ZPID, listing id,
-  location slug). Use the provider's `autocomplete` / `locations` endpoint to get it.
-- **Match the portal to the country.** A UK address won't resolve on a US portal —
-  route Spain to `idealista`, France to `seloger`, UAE to `propertyfinder`, etc.
-- **Status filters** distinguish for-sale vs sold vs for-rent — set them explicitly
-  when the user's intent is specific.
-- **Handle errors:** `401` = missing/invalid key; `400` = bad/missing params (re-read
-  the `openapi.json`); `404` = property/listing not found or not yet indexed.
-- **Cite sources.** Include the portal listing URL (and the RealtyAPI doc page) in
-  outputs so results are verifiable.
-
-## Known Limitations
-
-- Coverage is per-portal and public-data only — a field present on one portal may be
-  absent on another. Cross-reference portals when a value is critical.
-- A portal indexes its own market; there is no single global search. To compare
-  across portals, query each relevant portal and merge results yourself.
-- Newly listed or off-market properties may not be indexed yet (`404`).
-- `llms.txt` and the per-provider `openapi.json` always reflect the live endpoint set;
-  trust them over any hardcoded list, including this one.
+- Report only fields the site returned. If a field is missing, write "not shown on <site>". Don't estimate it quietly and don't call other sites just to fill the gap.
+- Name the source site next to every number that matters ("Zestimate $412,300", "Redfin Estimate $398,000") and link each listing.
+- Present values and rents as estimates with a range, never as an appraisal.
+- Describe areas by prices, schools, transit and risk data. Never describe or rank areas by who lives there (race, religion, national origin, familial status, disability or other protected traits).
