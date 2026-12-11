@@ -1,120 +1,69 @@
-# RealtyAPI Skills for AI Agents
+# Real Estate Research Skills for AI Agents
 
-Practical AI agent skills for real estate research, powered by [RealtyAPI](https://www.realtyapi.io).
+Give your AI agent live data from Zillow, Redfin, Realtor.com, Rightmove, Property Finder, Bayut, Domain, Airbnb and 20+ other property sites, plus the know-how to turn it into comps, rent estimates, deal numbers, market reports and more.
 
-These skills teach your AI agent how to use the RealtyAPI REST API — and how to turn
-public property data into useful research: property briefs, listing shortlists, rental
-research, CMAs (comparative market analyses), investment deal screening, and agent
-shortlists.
+Powered by [RealtyAPI](https://www.realtyapi.io/?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills). Every number comes from a live listing page and links back to it.
 
-One API key, 30+ property portals worldwide — Redfin, Realtor.com, Zillow, Trulia,
-Homes.com, Apartments.com (US), Rightmove, Zoopla (UK), Idealista, SeLoger, Funda
-(Europe), Property Finder (Middle East), Domain (Australia), Airbnb, Vrbo, and more.
+## Get started
 
-## Install
+**1. Get a free API key.** Sign up at [realtyapi.io](https://www.realtyapi.io/?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills), then copy your key from [Dashboard, Settings, API Keys](https://www.realtyapi.io/dashboard?tab=settings&section=keys&utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills). The free plan gives you 250 calls a month, no card needed.
+
+**2. Install the skills.**
 
 ```bash
-npx skills add realtyapi/realtyapi-skills
+npx skills add realtyapi/real-estate-research-skills
 ```
 
-Works with Claude Code, Cursor, OpenAI Codex, GitHub Copilot, Gemini CLI, Windsurf,
-VS Code, and other agents that support the [Agent Skills spec](https://agentskills.io).
+This works with Claude Code, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf and any agent that reads [Agent Skills](https://agentskills.io). In Claude Code you can also install it as a plugin: `/plugin marketplace add realtyapi/real-estate-research-skills`, then `/plugin install real-estate-research-skills@realtyapi`.
 
-Or download any `skills/<name>/SKILL.md` and upload it to your AI tool manually.
-
-## Setup
-
-Set your RealtyAPI key as an environment variable:
+**3. Add your key.**
 
 ```bash
-export REALTYAPI_API_KEY=rt_...
+export REALTYAPI_API_KEY=rt_your_key_here
 ```
 
-Get a key at [realtyapi.io](https://www.realtyapi.io). The full endpoint index is
-public at [realtyapi.io/llms.txt](https://www.realtyapi.io/llms.txt), and every
-provider exposes a keyless OpenAPI spec at `https://<provider>.realtyapi.io/openapi.json`.
-
-## Available Skills
-
-| Skill | Use it when you want to... | Output |
-|---|---|---|
-| [`realtyapi-api`](skills/realtyapi-api/) | Route a raw real estate data request to the right RealtyAPI endpoint | API calls, endpoint discovery, credit/pagination guidance |
-| [`property-research`](skills/property-research/) | Get a complete profile of one property by address or listing URL | Property brief: details, history, value, comps, neighborhood |
-| [`listing-search`](skills/listing-search/) | Find for-sale or sold homes matching criteria in an area | Ranked listings table with source links |
-| [`rental-market-research`](skills/rental-market-research/) | Research long-term or short-term rentals and rent trends | Rental options + rent summary |
-| [`comparative-market-analysis`](skills/comparative-market-analysis/) | Estimate what a property is worth from comps and market data | CMA report with a value range and reasoning |
-| [`investment-deal-finder`](skills/investment-deal-finder/) | Find and screen foreclosures, discounts, and rental-yield deals | Ranked deal candidates with equity/yield math |
-| [`agent-finder`](skills/agent-finder/) | Find or evaluate real estate agents in an area or for a property | Vetted agent shortlist with evidence |
-
-## Example Prompts
+**4. Ask your agent.** For example:
 
 ```text
-Here's a Redfin link — pull the full details, value estimate, and comps, and tell me if it's priced fairly.
+Here's a Redfin link. Is it priced fairly? Pull the comps.
+What would this house rent for, and does it cash flow with 25% down?
+Give me a market snapshot for Tampa 33611.
+How much would a 2-bed Airbnb in Gatlinburg make?
+Compare 2-bed prices and rents in Dubai Marina and JVC.
 ```
 
-```text
-Find 3-bed houses under $600k in Austin, sorted by price per square foot.
-```
+See what the answers look like in [examples](examples/): a CMA in Austin, a Cleveland rental deal, Dubai Marina and Bondi Beach yields, an Airbnb cabin in Gatlinburg and more, all from live data.
 
-```text
-Run a CMA on 166 W 22nd St Unit 1D, New York, NY 10011 and give me a value range.
-```
+## What's inside
 
-```text
-What does a 2-bed long-term rental cost in central Lisbon, and is rent rising?
-```
+| Skill | What it does |
+|---|---|
+| `property-research` | Full brief on one home: facts, history, value estimates from each site, schools, climate risk |
+| `comparative-market-analysis` | Sold comps and a value range for a home |
+| `listing-search` | Shortlists homes for sale, sold or for rent on any site we cover |
+| `rent-estimate` | Market rent for a home, with rental comps |
+| `rental-property-analyzer` | Cash flow, cap rate, cash-on-cash, DSCR and BRRRR numbers for a deal |
+| `investment-deal-finder` | Price cuts, stale listings, below-estimate homes, off-market homes and auctions |
+| `market-snapshot` | One-page report on a city or ZIP: prices, days on market, inventory, rents |
+| `neighborhood-comparison` | Areas side by side: prices, rents, schools, walkability, risks |
+| `short-term-rental-analysis` | Airbnb and Vrbo nightly rates and revenue range |
+| `agent-finder` | Find, vet or recruit agents by their sales and reviews |
+| `listing-monitor` | Watches a search and reports new listings and price cuts |
+| `bulk-property-lookup` | Fills a spreadsheet of addresses with property data |
+| `commercial-property-search` | Commercial space and businesses for sale on LoopNet |
+| `uk-property-research` | Rightmove listings, Land Registry sold prices, leases, rents and yields |
+| `uae-property-research` | Property Finder, Bayut and Dubizzle prices, rents, yields and off-plan projects |
+| `australia-property-research` | Domain and realestate.com.au listings, sold results and rentals |
+| `realtyapi-api` | Direct access to all 400+ endpoints, used by the skills above |
 
-```text
-Find foreclosure and price-reduced deals under $250k in Cuyahoga County and rank by equity.
-```
+## Good to know
 
-```text
-Who are the most active listing agents in Scottsdale for homes around $1M?
-```
-
-## How the Skills Work Together
-
-```text
-realtyapi-api  (data layer: auth, endpoint discovery via llms.txt + openapi.json)
-        │
-        ▼
-real estate workflows
- ├─ property-research
- ├─ listing-search
- ├─ rental-market-research
- ├─ comparative-market-analysis
- ├─ investment-deal-finder
- └─ agent-finder
-```
-
-The workflow skills use `realtyapi-api` as the data layer for endpoint details. Each
-workflow produces a useful artifact, not just raw JSON.
-
-## Design Principles
-
-1. **Workflow-first, API-second** — users ask for an outcome (a brief, a CMA), not an
-   endpoint.
-2. **Discover, don't guess** — find endpoints in `llms.txt`, then read the provider's
-   `openapi.json` for exact params before calling. Never hardcode/guess paths.
-3. **Public-data only** — RealtyAPI returns public real estate data. Don't promise
-   private/MLS-restricted fields.
-4. **Match portal to market** — route each country/region to the right portal; there's
-   no single global search.
-5. **Cited outputs** — include the source listing URL for every property, agent, or
-   comp.
-6. **Credit-aware** — most calls cost 1 request credit; warn before pricier endpoints
-   and cap pagination loops.
-7. **Estimates ≠ appraisals** — present valuations as ranges with confidence, not
-   guarantees.
+- Most calls cost 1 credit, and empty or "not found" answers count too. The skills cache answers for a day and tell you before any job needs more than about 20 calls.
+- Zillow, Trulia, StreetEasy, HotPads, Bayut, Dubizzle and realestate.com.au need a [paid plan](https://www.realtyapi.io/pricing?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills). On the free plan the skills use Redfin, Realtor.com and other free sites instead.
+- Estimates are research, not appraisals or financial advice.
 
 ## Links
 
-- [RealtyAPI](https://www.realtyapi.io)
-- [Endpoint index (llms.txt)](https://www.realtyapi.io/llms.txt)
-- [API Documentation](https://www.realtyapi.io/docs/introduction)
-- [API Playground](https://www.realtyapi.io/docs/api-playground)
-- [Pricing](https://www.realtyapi.io/pricing)
+[Website](https://www.realtyapi.io/?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills) · [Docs](https://www.realtyapi.io/docs/introduction?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills) · [Pricing](https://www.realtyapi.io/pricing?utm_source=github&utm_medium=skills&utm_campaign=real-estate-research-skills) · [All endpoints](https://www.realtyapi.io/llms.txt)
 
-## License
-
-MIT — see [LICENSE](LICENSE).
+MIT license.

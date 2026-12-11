@@ -5,14 +5,17 @@ Checks every skills/<name>/SKILL.md for:
   - presence of a YAML frontmatter block (--- ... ---)
   - required fields: name, description
   - name matches the containing directory
-  - description length is reasonable (specific enough to trigger well)
+  - name is lowercase letters, digits and hyphens, at most 64 characters
+  - description is specific (40+ characters) and at most 1024 characters
   - no duplicate skill names
+  - files the skill points to (scripts/..., ../<skill>/...) exist
 
 Exits non-zero if any check fails. No third-party dependencies required.
 """
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +23,9 @@ SKILLS_DIR = os.path.join(ROOT, "skills")
 
 REQUIRED_FIELDS = ("name", "description")
 MIN_DESCRIPTION_LEN = 40
+MAX_DESCRIPTION_LEN = 1024
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+PATH_RE = re.compile(r"(?<![\w/.])((?:\.\./[\w-]+/)?(?:scripts|references)/[\w./-]+\.(?:py|md))")
 
 
 def parse_frontmatter(text: str):
@@ -92,11 +98,23 @@ def main() -> int:
                 errors.append(f"{name}: duplicate skill name '{fm_name}'")
             seen_names[fm_name] = name
 
+        if fm_name and (len(fm_name) > 64 or not NAME_RE.match(fm_name)):
+            errors.append(f"{name}: name must be lowercase-hyphenated and at most 64 characters")
+
         desc = top_level_value(fm, "description")
         if desc is not None and len(desc) < MIN_DESCRIPTION_LEN:
             errors.append(
                 f"{name}: description too short ({len(desc)} chars); be more specific"
             )
+        if desc is not None and len(desc) > MAX_DESCRIPTION_LEN:
+            errors.append(f"{name}: description too long ({len(desc)} chars, max {MAX_DESCRIPTION_LEN})")
+
+        for ref in sorted(set(PATH_RE.findall(text))):
+            if "<" in ref or "{" in ref:
+                continue
+            target = os.path.normpath(os.path.join(skill_dir, ref))
+            if not os.path.exists(target):
+                errors.append(f"{name}: points to {ref}, which does not exist")
 
     if errors:
         print(f"FAILED — {len(errors)} problem(s) across {count} skill(s):")

@@ -1,12 +1,29 @@
 {
-  "name": "realtyapi-skills",
-  "description": "Real estate research skills for AI agents — property briefs, listing search, rentals, CMAs, investment deal screening, and agent finders, powered by RealtyAPI",
-  "version": "1.0.0",
+  "name": "real-estate-research-skills",
+  "description": "Real estate research skills for AI agents: property briefs, comps and CMAs, rent estimates, rental deal analysis, deal finding, market snapshots, Airbnb and Vrbo revenue, agent research, listing alerts, bulk lookups, commercial property, and UK, UAE and Australia research, on live data from Zillow, Redfin, Realtor.com, Rightmove, Property Finder, Bayut, Domain, Airbnb and 20+ more sites. Powered by RealtyAPI.",
+  "version": "2.0.0",
   "author": {
-    "name": "RealtyAPI"
+    "name": "RealtyAPI",
+    "url": "https://www.realtyapi.io"
   },
   "homepage": "https://www.realtyapi.io",
-  "repository": "https://github.com/realtyapi/realtyapi-skills",
+  "repository": "https://github.com/realtyapi/real-estate-research-skills",
   "license": "MIT",
+  "keywords": [
+    "real-estate",
+    "property-data",
+    "zillow",
+    "redfin",
+    "realtor",
+    "rightmove",
+    "property-finder",
+    "domain",
+    "comps",
+    "cma",
+    "rent-estimate",
+    "rental-analysis",
+    "airbnb",
+    "realtyapi"
+  ],
   "skills": "./skills"
 }

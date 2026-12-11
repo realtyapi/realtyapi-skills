@@ -1,17 +1,12 @@
 ---
 name: investment-deal-finder
-description: >-
-  Use when the user wants to find and screen real estate investment opportunities —
-  foreclosures/auctions, below-market or price-reduced listings, and rental-yield
-  candidates. Searches auction and listing portals, pulls rent/valuation context,
-  estimates a rough yield/margin, and returns ranked deal candidates with reasoning.
-  Triggers on "find investment properties", "foreclosures/auctions in …", "high cash
-  flow rentals", "undervalued homes", "what's a good rental deal in …".
+description: Use when an investor wants motivated-seller leads or possible deals in a US market - recent price cuts, listings that have sat for months, homes listed below their Zestimate or other estimates, fixer-uppers, foreclosures, bank-owned and auction properties, or off-market homes - and wants them screened and ranked by discount and rough rent cash flow. Produces a ranked lead list with links. For the full numbers on one deal use rental-property-analyzer.
 allowed-tools: Bash, Read, Write, WebFetch
-version: 1.0.0
-homepage: https://www.realtyapi.io
-repository: https://github.com/realtyapi/realtyapi-skills
+version: 2.0.0
+author: RealtyAPI
 license: MIT
+homepage: https://www.realtyapi.io
+repository: https://github.com/realtyapi/real-estate-research-skills
 metadata:
   openclaw:
     requires:
@@ -22,69 +17,79 @@ metadata:
     tags:
       - real-estate
       - investing
-      - foreclosure
-      - auction
-      - rental-yield
-      - realtyapi
+      - deal-finder
+      - price-cuts
+      - foreclosures
+      - auctions
+      - off-market
+      - motivated-sellers
 ---
 
 # Investment Deal Finder
 
 ## Overview
 
-Surface and screen investment candidates against a simple, transparent rubric:
-acquisition price vs. estimated value (equity/margin) and, for rentals, rent vs.
-price (gross yield). Return a ranked shortlist with the math shown.
+Find homes where the seller may take less or the price already sits under what the market says it's worth, then rank them so an investor can call the best ten first. Signals come straight from the listings: price cuts with dates and amounts, long days on market, list price under the site's own estimate, auction starting bids under the estimated value, and off-market homes.
 
-Use [`realtyapi-api`](../realtyapi-api/SKILL.md) for auth and endpoint discovery.
+A signal is a lead, not a deal. Every row still needs a look at condition, title and the comps.
 
-## When to Use
+Use `realtyapi-api` for calls: `python3 ../realtyapi-api/scripts/rapi.py <site> <path> name=value`. Parameters are in `../realtyapi-api/references/<site>.md`.
 
-- "Find foreclosure/auction deals in {county}."
-- "Show price-reduced or below-market homes in {area}."
-- "Which rentals here cash-flow best?"
-- Building an investor's lead list for buy-and-hold or flips.
+## When to use
+
+- "Find price drops under $200k in Cleveland."
+- "What's been sitting on the market for 90+ days in Memphis?"
+- "Show homes listed below their Zestimate in 30310."
+- "Any foreclosure auctions in Dallas County this month?"
+- "Find off-market homes in 85032 I could send letters to."
+
+## Data sources
+
+| Signal | Call | Notes |
+|---|---|---|
+| Recent price cuts | Realtor.com `/search/bylocation` (`searchType=For_Sale`, `location`, `priceReducedDays=30`, `priceRange`, `propertyType`, `resultCount` up to 200) | Free tier. `price_reduced_amount` and `price_reduced_date` give the size and date of the cut; `list_price`, `list_date`, `estimate`, `beds`, `baths`, `sqft`, `year_built`, `href` |
+| Long time on market | Realtor.com or Redfin search with `sortOrder=Oldest` | Read days on market from Realtor.com `list_date` or Redfin `homeData.daysOnMarket`. Check the count yourself; don't rely on a "more than N days" filter alone |
+| Below the estimate | Realtor.com results' `estimate`; Zillow `/search/byaddress` results' `estimates.zestimate` (plan) | Discount = 1 − list price ÷ estimate. Estimates are model outputs; treat a big gap as a reason to look, not proof |
+| Fixer-uppers | Redfin `/search/bylocation` (`hasFixerUpper=true`), or `keywords` such as "TLC", "investor special", "as-is", "cash only" on Realtor.com or Zillow | |
+| Foreclosures and bank-owned auctions | Auction.com `/search/bylocation` (`location`, `buyingType` = `Foreclosure Homes` or `REO Bank Owned`, `occupancy=VACANT`, `sort=auction_date`), `/details/byid` (`listingId`), `/calendar` (`state`, `dateFrom`, `dateTo`) | Free tier. Results have `auction.{startDate, startingBid, isOnline}`, `estimatedValueRange.{estimated, low, high}`, `occupancyStatus`, `assetType`, `statusLabel`, `beds`, `squareFootage`, `yearBuilt`, `url`. Detail adds `sellingMethod.{reserveStatus, bidCount, currentHighestBid}` and `interiorAccessAllowed` |
+| Off-market homes | Zillow `/search/offmarket` (`zipCode`, or `latitude` + `longitude` + `radius` 0.25 to 1 mile) | Plan needed. `offMarketResults[]` with `zpid`, `address`, `bedrooms`, `livingArea`, `yearBuilt`, `estimates.rentZestimate`. Small circles return far more homes than a whole ZIP |
+| Quick rent check | Zillow detail `rentZestimate`, or the `rent-estimate` skill | For the cash-flow screen |
 
 ## Workflow
 
-1. **Strategy?** Distressed/auction (→ `auction`), discounted resale (→ listing
-   portals with price-reduced/sold filters), or rental-yield (→ listing + rental
-   portals). Confirm the target market and budget.
-2. **Source candidates** — search the relevant portal(s) with filters (price ceiling,
-   type, status, "price reduced" where supported). Paginate within a cap.
-3. **Add value context** — for each promising candidate, pull the valuation/estimate
-   and (for rentals) typical rent (`rental_market*` or comparable rentals).
-4. **Screen with the rubric:**
-   - **Equity/margin** = (estimated value − price) / estimated value.
-   - **Gross yield** = annual rent / price (rentals).
-   - Note obvious risks (auction = as-is, unknown condition/liens; thin comps).
-5. **Rank** by the user's objective (margin, yield, or a blend) and present.
+1. **Set the box:** market (city or ZIPs), price ceiling, property type, beds, and strategy (buy-and-hold, flip, BRRRR). Strategy decides which signals matter: flippers want fixers and auctions; landlords want price cuts in rentable areas.
+2. **Pull 2 or 3 signals,** one call each, with the price ceiling applied in the search.
+3. **Merge by address** and count signals per home. A home with a cut, 120 days on market and a list price 12% under its estimate is a better lead than one with a single signal.
+4. **Score and rank.** Simple and visible: discount to estimate (%), total cut (% of original price), days on market, number of signals. Show the inputs, not just a score.
+5. **Screen the top 10 for cash flow** (buy-and-hold only): rent estimate vs price. Flag homes passing the 1% rule (monthly rent ≥ 1% of price) as a rough first filter, then hand the best 2 or 3 to `rental-property-analyzer`.
+6. **For auctions,** list date, starting bid, estimated value range, occupancy and whether interior access is allowed. Occupied foreclosures mean eviction risk and cost; say so.
+7. **Report** in the format below, with what to check next for each lead.
 
-## Output Format
+Typical cost: 2 to 4 searches, plus 1 call per home you open. Off-market sweeps of several ZIPs add 1 call each.
+
+## Output format
 
 ```markdown
-# Investment Candidates: {strategy} in {area}
+# Deal leads: {market}, under ${max}
 
-Budget: {} · Portal(s): {} · Screened {N} of {M} found
+{n} homes found across {signals}; {k} with two or more signals. Data from {sites}, {date}.
 
-| # | Address | Price | Est. value | Equity % | Est. rent | Gross yield | Risk | Link |
-|--:|---------|------:|-----------:|--------:|----------:|------------:|------|------|
+| # | Address | Price | Estimate | Under estimate | Cut | Days listed | Signals | Rent est. | 1% rule | Link |
+|---|---|---|---|---|---|---|---|---|---|---|
 
-## Top Picks
-1. {address} — why it scores: {margin/yield}, watch-outs: {}
-2. …
+## Auctions (if any)
+| Address | Auction date | Starting bid | Est. value range | Occupancy | Type | Link |
+|---|---|---|---|---|---|---|
 
-## Method & Caveats
-- Equity % = (est. value − price)/est. value · Gross yield = annual rent/price
-- Estimates are model-based; auction props are as-is — verify condition, liens, fees.
-- Not investment advice; do full due diligence before offering.
+## Next steps
+- Run comps (`comparative-market-analysis`) and deal numbers (`rental-property-analyzer`) on #1 to #3.
+- Check condition, title and taxes before any offer.
 ```
 
-## Common Pitfalls
+## Common pitfalls
 
-- Don't present model estimates as guaranteed value; distressed comps are noisy.
-- Auction/foreclosure = as-is — always flag unknown condition, liens, and buyer fees.
-- Yield from listing rents is a rough gross figure (excludes vacancy, taxes, mgmt).
-- Respect credits — screening adds valuation/rent calls per candidate; cap the set
-  and tell the user the count.
-- Make clear this is research, not financial advice.
+- **Old cuts.** A cut 9 months ago says less than one last week. Show the date.
+- **Estimates miss condition.** A home listed 25% under its Zestimate often needs work the model can't see.
+- **Auction starting bids aren't prices.** Sales can close well above the starting bid, and bank-owned auctions often have a reserve (`reserveStatus`).
+- **Off-market isn't for sale.** These owners haven't listed. Present them as outreach targets and respect do-not-contact rules.
+- **Don't promise returns.** Rank leads; leave the deal math to `rental-property-analyzer` and say the numbers are estimates.
